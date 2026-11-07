@@ -1,9 +1,20 @@
-import unittest
-import tempfile
 import os
 import shutil
+import sys
+import tempfile
+import unittest
 from pathlib import Path
-from cleaner import estimate_tokens, scan_directory, generate_claudeignore, prune_cache
+
+# Ensure repo root is on sys.path for test discovery
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from cleaner import (
+    BLOAT_FILENAMES,
+    estimate_tokens,
+    generate_claudeignore,
+    prune_cache,
+    scan_directory,
+)
 
 
 class TestClaudeContextCleaner(unittest.TestCase):
@@ -66,12 +77,11 @@ class TestClaudeContextCleaner(unittest.TestCase):
         self.assertFalse(pyc_file.exists())
         self.assertFalse(pycache.exists())
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_bloat_filenames_lookup(self):
-        from cleaner import BLOAT_FILENAMES
         self.assertIn("package-lock.json", BLOAT_FILENAMES)
         self.assertIn("poetry.lock", BLOAT_FILENAMES)
         self.assertIn("pnpm-lock.yaml", BLOAT_FILENAMES)
+
+
+if __name__ == "__main__":
+    unittest.main()

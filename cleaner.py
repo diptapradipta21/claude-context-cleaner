@@ -277,6 +277,17 @@ def main() -> None:
 
     args = parser.parse_args()
 
+    only_ignore = (args.init_ignore or args.append_ignore) and not args.prune_cache and args.fail_on_waste_mb is None
+    only_prune = args.prune_cache and not (args.init_ignore or args.append_ignore) and args.fail_on_waste_mb is None
+
+    if only_ignore:
+        generate_claudeignore(args.path, force=args.force, append=args.append_ignore, as_json=args.json)
+        sys.exit(0)
+
+    if only_prune:
+        prune_cache(args.path, dry_run=args.dry_run, as_json=args.json)
+        sys.exit(0)
+
     _, total_tokens, total_bytes = scan_directory(
         args.path,
         size_threshold_kb=args.threshold,
@@ -286,10 +297,10 @@ def main() -> None:
     )
 
     if args.prune_cache:
-        prune_cache(args.path, dry_run=args.dry_run, as_json=args.json)
+        prune_cache(args.path, dry_run=args.dry_run, as_json=False)
 
     if args.init_ignore or args.append_ignore:
-        generate_claudeignore(args.path, force=args.force, append=args.append_ignore, as_json=args.json)
+        generate_claudeignore(args.path, force=args.force, append=args.append_ignore, as_json=False)
 
     if args.fail_on_waste_mb is not None:
         wasted_mb = total_bytes / (1024 * 1024)

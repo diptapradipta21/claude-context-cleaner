@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import sys
@@ -82,6 +83,16 @@ class TestClaudeContextCleaner(unittest.TestCase):
         self.assertIn("poetry.lock", BLOAT_FILENAMES)
         self.assertIn("pnpm-lock.yaml", BLOAT_FILENAMES)
 
+
+    def test_generate_claudeignore_json_output(self):
+        import io
+        from contextlib import redirect_stdout
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            generate_claudeignore(self.test_dir, as_json=True)
+        out = buf.getvalue().strip()
+        data = json.loads(out)
+        self.assertEqual(data.get("status"), "created")
 
 if __name__ == "__main__":
     unittest.main()

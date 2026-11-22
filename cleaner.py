@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
+__version__ = "1.1.0"
+
 # Standard directories that waste AI context tokens
 BLOAT_DIRECTORIES = {
     "node_modules", ".git", ".cache", "__pycache__", ".venv", "venv", "dist", "build",
@@ -263,6 +265,7 @@ def generate_claudeignore(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Audit and clean token waste for Claude Code and AI coding agents.")
+    parser.add_argument("--version", action="version", version=f"claude-context-cleaner {__version__}")
     parser.add_argument("path", nargs="?", default=".", help="Workspace path to scan (default: current directory)")
     parser.add_argument("--init-ignore", action="store_true", help="Generate optimized .claudeignore in target path")
     parser.add_argument("--append-ignore", action="store_true", help="Append rules to existing .claudeignore without overwrite")
@@ -276,6 +279,16 @@ def main() -> None:
     parser.add_argument("--fail-on-waste-mb", type=float, default=None, help="Exit code 2 if total wasted MB exceeds this limit")
 
     args = parser.parse_args()
+
+    root = Path(args.path).expanduser()
+    if not root.is_dir():
+        msg = f"Path does not exist or is not a directory: {root}"
+        if args.json:
+            print(json.dumps({"error": msg}))
+        else:
+            print(f"[x] Error: {msg}", file=sys.stderr)
+        sys.exit(2)
+    args.path = str(root)
 
     only_ignore = (args.init_ignore or args.append_ignore) and not args.prune_cache and args.fail_on_waste_mb is None
     only_prune = args.prune_cache and not (args.init_ignore or args.append_ignore) and args.fail_on_waste_mb is None

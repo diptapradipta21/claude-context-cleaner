@@ -64,6 +64,13 @@ python3 cleaner.py /path/to/your/project --prune-cache
 python3 cleaner.py /path/to/your/project --fail-on-waste-mb 5.0
 ```
 
+### 7. Version Check
+```bash
+python3 cleaner.py --version
+```
+
+A missing or non-directory path now exits with code `2` instead of silently reporting zero waste.
+
 ---
 
 ## 📊 Example Scan Output

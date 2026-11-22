@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -93,6 +94,22 @@ class TestClaudeContextCleaner(unittest.TestCase):
         out = buf.getvalue().strip()
         data = json.loads(out)
         self.assertEqual(data.get("status"), "created")
+
+
+
+class TestCLI(unittest.TestCase):
+    script = Path(__file__).resolve().parent.parent / "cleaner.py"
+
+    def test_version_flag(self):
+        proc = subprocess.run([sys.executable, str(self.script), "--version"], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn("claude-context-cleaner 1.1.0", proc.stdout)
+
+    def test_missing_path_fails_fast(self):
+        proc = subprocess.run([sys.executable, str(self.script), "/nonexistent-xyz"], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("does not exist", proc.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

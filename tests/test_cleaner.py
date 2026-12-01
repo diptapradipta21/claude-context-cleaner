@@ -97,13 +97,29 @@ class TestClaudeContextCleaner(unittest.TestCase):
 
 
 
+    def test_scan_flags_compound_suffixes_only(self):
+        (Path(self.test_dir) / "bundle.min.js").write_text("x=1", encoding="utf-8")
+        (Path(self.test_dir) / "app.js").write_text("y=2", encoding="utf-8")
+        bloat, _, _ = scan_directory(self.test_dir, size_threshold_kb=100, top_n=5, as_json=True)
+        flagged = {b["path"] for b in bloat if b["is_bloat_ext"]}
+        self.assertIn("bundle.min.js", flagged)
+        self.assertNotIn("app.js", flagged)
+
+    def test_prune_removes_ds_store(self):
+        ds = Path(self.test_dir) / ".DS_Store"
+        ds.write_bytes(b"0" * 32)
+        count, freed, pruned = prune_cache(self.test_dir)
+        self.assertEqual(count, 1)
+        self.assertFalse(ds.exists())
+
+
 class TestCLI(unittest.TestCase):
     script = Path(__file__).resolve().parent.parent / "cleaner.py"
 
     def test_version_flag(self):
         proc = subprocess.run([sys.executable, str(self.script), "--version"], capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0)
-        self.assertIn("claude-context-cleaner 1.1.0", proc.stdout)
+        self.assertIn("claude-context-cleaner 1.1.1", proc.stdout)
 
     def test_missing_path_fails_fast(self):
         proc = subprocess.run([sys.executable, str(self.script), "/nonexistent-xyz"], capture_output=True, text=True)

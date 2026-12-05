@@ -119,12 +119,43 @@ class TestCLI(unittest.TestCase):
     def test_version_flag(self):
         proc = subprocess.run([sys.executable, str(self.script), "--version"], capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0)
-        self.assertIn("claude-context-cleaner 1.1.1", proc.stdout)
+        self.assertIn("claude-context-cleaner 1.1.2", proc.stdout)
 
     def test_missing_path_fails_fast(self):
         proc = subprocess.run([sys.executable, str(self.script), "/nonexistent-xyz"], capture_output=True, text=True)
         self.assertEqual(proc.returncode, 2)
         self.assertIn("does not exist", proc.stderr)
+
+    def test_json_with_prune_emits_single_document(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "module.pyc").write_bytes(b"x" * 64)
+            proc = subprocess.run(
+                [sys.executable, str(self.script), tmp, "--json", "--prune-cache", "--fail-on-waste-mb", "9999"],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertIn("files", data)
+            self.assertIn("prune", data)
+            self.assertEqual(data["prune"]["pruned_count"], 1)
+
+    def test_dry_run_requires_prune_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = subprocess.run(
+                [sys.executable, str(self.script), tmp, "--dry-run"],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("--dry-run requires --prune-cache", proc.stderr)
+
+    def test_negative_threshold_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = subprocess.run(
+                [sys.executable, str(self.script), tmp, "--threshold", "-1"],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("--threshold", proc.stderr)
 
 
 if __name__ == "__main__":

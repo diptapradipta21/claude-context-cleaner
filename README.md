@@ -40,6 +40,8 @@ python3 cleaner.py /path/to/your/project --top 5
 python3 cleaner.py /path/to/your/project --json
 ```
 
+Combined runs such as `--json --prune-cache --fail-on-waste-mb 5` emit a single JSON document with `files`, `prune`, and `claudeignore` keys, so `json.loads(stdout)` never breaks.
+
 ### 4. Generate or Append `.claudeignore`
 ```bash
 # Create fresh .claudeignore

@@ -8,13 +8,15 @@ generates clean .claudeignore rules, and prunes disposable caches to conserve Cl
 from __future__ import annotations
 
 import argparse
+from contextlib import redirect_stdout
+import io
 import json
 import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
-__version__ = "1.1.1"
+__version__ = "1.1.2"
 
 # Standard directories that waste AI context tokens
 BLOAT_DIRECTORIES = {
@@ -284,6 +286,14 @@ def main() -> None:
 
     args = parser.parse_args()
 
+    # These flags either silently do nothing or invert their own meaning when negative.
+    if args.threshold < 0:
+        parser.error("--threshold must be zero or greater")
+    if args.fail_on_waste_mb is not None and args.fail_on_waste_mb < 0:
+        parser.error("--fail-on-waste-mb must be zero or greater")
+    if args.dry_run and not args.prune_cache:
+        parser.error("--dry-run requires --prune-cache")
+
     root = Path(args.path).expanduser()
     if not root.is_dir():
         msg = f"Path does not exist or is not a directory: {root}"
@@ -305,19 +315,43 @@ def main() -> None:
         prune_cache(args.path, dry_run=args.dry_run, as_json=args.json)
         sys.exit(0)
 
-    _, total_tokens, total_bytes = scan_directory(
-        args.path,
-        size_threshold_kb=args.threshold,
-        top_n=args.top,
-        as_json=args.json,
-        summary_only=args.summary_only
-    )
+    if args.json:
+        # Capture each action's JSON so combined runs still emit one valid document.
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            _, total_tokens, total_bytes = scan_directory(
+                args.path, size_threshold_kb=args.threshold, top_n=args.top,
+                as_json=True, summary_only=args.summary_only)
+        payload = json.loads(buf.getvalue())
 
-    if args.prune_cache:
-        prune_cache(args.path, dry_run=args.dry_run, as_json=False)
+        if args.prune_cache:
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                prune_cache(args.path, dry_run=args.dry_run, as_json=True)
+            payload["prune"] = json.loads(buf.getvalue())
 
-    if args.init_ignore or args.append_ignore:
-        generate_claudeignore(args.path, force=args.force, append=args.append_ignore, as_json=False)
+        if args.init_ignore or args.append_ignore:
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                generate_claudeignore(args.path, force=args.force,
+                                      append=args.append_ignore, as_json=True)
+            payload["claudeignore"] = json.loads(buf.getvalue())
+
+        print(json.dumps(payload, indent=2))
+    else:
+        _, total_tokens, total_bytes = scan_directory(
+            args.path,
+            size_threshold_kb=args.threshold,
+            top_n=args.top,
+            as_json=False,
+            summary_only=args.summary_only
+        )
+
+        if args.prune_cache:
+            prune_cache(args.path, dry_run=args.dry_run, as_json=False)
+
+        if args.init_ignore or args.append_ignore:
+            generate_claudeignore(args.path, force=args.force, append=args.append_ignore, as_json=False)
 
     if args.fail_on_waste_mb is not None:
         wasted_mb = total_bytes / (1024 * 1024)
